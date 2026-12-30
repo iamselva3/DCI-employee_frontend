@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiRequest } from '../api/client.js';
 import { ReportsTab } from './ReportsTab.jsx';
+import { PayrollTab } from './PayrollTab.jsx';
 import { toLocalIsoDate } from '../utils/exportAttendanceReport.js';
 
 function groupAttendanceByDate(records) {
@@ -28,8 +29,9 @@ export function AdminDashboard({ currentUser }) {
   const [role, setRole] = useState('employee');
   const [busy, setBusy] = useState(false);
 
-  // Edit employee modal state
+  // Edit & View employee modal states
   const [editModal, setEditModal] = useState(null);
+  const [viewModal, setViewModal] = useState(null);
 
   // Office & break settings form
   const [officeEnabled, setOfficeEnabled] = useState(false);
@@ -300,6 +302,12 @@ export function AdminDashboard({ currentUser }) {
           onClick={() => setTab('reports')}
         >
           Export Reports
+        </button>
+        <button
+          className={`tab ${tab === 'payroll' ? 'active' : ''}`}
+          onClick={() => setTab('payroll')}
+        >
+          Monthly Payroll
         </button>
         <button
           className={`tab ${tab === 'employees' ? 'active' : ''}`}
@@ -674,6 +682,12 @@ export function AdminDashboard({ currentUser }) {
                         <div className="actions-row">
                           <button
                             className="btn btn-ghost btn-sm"
+                            onClick={() => setViewModal(emp)}
+                          >
+                            View
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm"
                             onClick={() => startEditEmployee(emp)}
                           >
                             Edit
@@ -701,6 +715,14 @@ export function AdminDashboard({ currentUser }) {
 
       {tab === 'reports' && (
         <ReportsTab
+          employees={employees}
+          attendance={attendance}
+          permissions={permissions}
+        />
+      )}
+
+      {tab === 'payroll' && (
+        <PayrollTab
           employees={employees}
           attendance={attendance}
           permissions={permissions}
@@ -909,6 +931,187 @@ export function AdminDashboard({ currentUser }) {
           </div>,
           document.body
         )}
+
+      {viewModal &&
+        (() => {
+          const empAtt = attendance.filter((a) => a.userId === viewModal.id);
+          const empPerms = permissions.filter((p) => p.userId === viewModal.id);
+          const totalMins = empAtt.reduce((s, a) => s + (a.totalMinutes || 0), 0);
+          const totalExcessLunch = empAtt.reduce((s, a) => s + (a.excessLunchMinutes || 0), 0);
+          const approvedLeaves = empPerms.filter(
+            (p) => p.status === 'approved' && p.type === 'Leave'
+          ).length;
+
+          return createPortal(
+            <div className="modal-backdrop" onClick={() => setViewModal(null)}>
+              <div
+                className="modal-card"
+                style={{ maxWidth: 640 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="modal-header">
+                  <div>
+                    <h2 className="card-title" style={{ marginBottom: 2 }}>
+                      {viewModal.name}
+                    </h2>
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      {viewModal.email} • <span className="role-pill">{viewModal.role}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setViewModal(null)}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  className="grid-2"
+                  style={{
+                    gap: 12,
+                    padding: 14,
+                    borderRadius: 10,
+                    background: 'var(--bg)',
+                    border: '1px solid var(--border)',
+                    marginBottom: 16,
+                    fontSize: 13,
+                  }}
+                >
+                  <div>
+                    <span className="muted">Employee ID:</span>{' '}
+                    <code>{viewModal.id}</code>
+                  </div>
+                  <div>
+                    <span className="muted">Department:</span>{' '}
+                    <strong>{viewModal.department || 'General'}</strong>
+                  </div>
+                  <div>
+                    <span className="muted">Joined:</span>{' '}
+                    <strong>
+                      {viewModal.createdAt
+                        ? new Date(viewModal.createdAt).toLocaleDateString()
+                        : '—'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="muted">Days Present:</span>{' '}
+                    <strong>{empAtt.length}</strong>
+                  </div>
+                  <div>
+                    <span className="muted">Total Working Hrs:</span>{' '}
+                    <strong>{(totalMins / 60).toFixed(2)} hrs</strong>
+                  </div>
+                  <div>
+                    <span className="muted">Approved Leaves / Excess Lunch:</span>{' '}
+                    <strong>
+                      {approvedLeaves} leaves • {totalExcessLunch}m deducted
+                    </strong>
+                  </div>
+                </div>
+
+                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+                  Recent Attendance
+                </h3>
+                <div className="table-wrap" style={{ marginBottom: 16 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>In</th>
+                        <th>Lunch</th>
+                        <th>Out</th>
+                        <th>Hrs</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {empAtt.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="muted">
+                            No attendance records yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        empAtt.slice(0, 5).map((a) => (
+                          <tr key={a.id}>
+                            <td>{a.date}</td>
+                            <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
+                            <td>{a.lunchMinutes ? `${a.lunchMinutes}m` : '—'}</td>
+                            <td>
+                              {a.clockOut
+                                ? new Date(a.clockOut).toLocaleTimeString()
+                                : 'Active'}
+                            </td>
+                            <td>{a.totalMinutes ? (a.totalMinutes / 60).toFixed(2) : '—'}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+                  Recent Permissions &amp; Leaves
+                </h3>
+                <div className="table-wrap" style={{ marginBottom: 16 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {empPerms.length === 0 ? (
+                        <tr>
+                          <td colSpan="4" className="muted">
+                            No permission requests yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        empPerms.slice(0, 5).map((p) => (
+                          <tr key={p.id}>
+                            <td>{p.date}</td>
+                            <td>{p.type}</td>
+                            <td>{p.reason}</td>
+                            <td>
+                              <span className={`badge badge-${p.status}`}>{p.status}</span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      const emp = viewModal;
+                      setViewModal(null);
+                      startEditEmployee(emp);
+                    }}
+                  >
+                    Edit Employee
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setViewModal(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
     </div>
   );
 }
