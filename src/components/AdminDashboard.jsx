@@ -34,6 +34,13 @@ export function AdminDashboard({ currentUser }) {
   const [radiusMeters, setRadiusMeters] = useState(100);
   const [officeSaved, setOfficeSaved] = useState(false);
 
+  // Admin mark leave / permission form
+  const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
+  const [leaveType, setLeaveType] = useState('Leave');
+  const [leaveDate, setLeaveDate] = useState(new Date().toISOString().slice(0, 10));
+  const [leaveHours, setLeaveHours] = useState('');
+  const [leaveReason, setLeaveReason] = useState('');
+
   async function loadAll() {
     const [empData, permData, attData, officeData] = await Promise.all([
       apiRequest('/admin/employees'),
@@ -42,6 +49,10 @@ export function AdminDashboard({ currentUser }) {
       apiRequest('/admin/office-location'),
     ]);
     setEmployees(empData.employees);
+    if (empData.employees.length > 0 && !leaveEmployeeId) {
+      const firstEmp = empData.employees.find((e) => e.role === 'employee') || empData.employees[0];
+      setLeaveEmployeeId(firstEmp.id);
+    }
     setPermissions(permData.permissions);
     setAttendance(attData.records);
     if (officeData.office) {
@@ -117,6 +128,32 @@ export function AdminDashboard({ currentUser }) {
       await loadAll();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
+    }
+  }
+
+  async function handleAssignPermission(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await apiRequest('/permissions/assign', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: leaveEmployeeId,
+          type: leaveType,
+          date: leaveDate,
+          hours: leaveHours,
+          reason: leaveReason,
+        }),
+      });
+      setLeaveHours('');
+      setLeaveReason('');
+      setMessage({ type: 'success', text: `${leaveType} marked for employee.` });
+      await loadAll();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -354,8 +391,74 @@ export function AdminDashboard({ currentUser }) {
       )}
 
       {tab === 'permissions' && (
-        <div className="card tab-panel">
-          <h2 className="card-title">All Permission Requests</h2>
+        <div className="tab-panel">
+          <div className="card">
+            <h2 className="card-title">Mark Leave / Permission for Employee</h2>
+            <form onSubmit={handleAssignPermission} className="actions-row" style={{ alignItems: 'flex-end' }}>
+              <label style={{ minWidth: 180, flex: 1 }}>
+                Employee
+                <select
+                  required
+                  value={leaveEmployeeId}
+                  onChange={(e) => setLeaveEmployeeId(e.target.value)}
+                >
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} ({emp.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ minWidth: 140 }}>
+                Type
+                <select value={leaveType} onChange={(e) => setLeaveType(e.target.value)}>
+                  <option value="Leave">Leave</option>
+                  <option value="Half Day">Half Day</option>
+                  <option value="Late Arrival">Late Arrival</option>
+                  <option value="Early Exit">Early Exit</option>
+                  <option value="Personal">Personal</option>
+                </select>
+              </label>
+
+              <label style={{ minWidth: 150 }}>
+                Date
+                <input
+                  type="date"
+                  required
+                  value={leaveDate}
+                  onChange={(e) => setLeaveDate(e.target.value)}
+                />
+              </label>
+
+              {leaveType !== 'Leave' && (
+                <label style={{ minWidth: 130 }}>
+                  Duration
+                  <input
+                    placeholder="e.g. 2 Hrs"
+                    value={leaveHours}
+                    onChange={(e) => setLeaveHours(e.target.value)}
+                  />
+                </label>
+              )}
+
+              <label style={{ minWidth: 180, flex: 1 }}>
+                Reason (optional)
+                <input
+                  placeholder="Assigned by Admin"
+                  value={leaveReason}
+                  onChange={(e) => setLeaveReason(e.target.value)}
+                />
+              </label>
+
+              <button type="submit" className="btn btn-primary" disabled={busy || !leaveEmployeeId}>
+                {busy ? 'Saving...' : `Mark ${leaveType}`}
+              </button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2 className="card-title">All Permission Requests</h2>
           <div className="table-wrap">
             <table>
               <thead>
@@ -411,6 +514,7 @@ export function AdminDashboard({ currentUser }) {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       )}
 
