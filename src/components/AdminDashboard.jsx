@@ -18,7 +18,8 @@ export function AdminDashboard({ currentUser }) {
   const [attendance, setAttendance] = useState([]);
   const [message, setMessage] = useState({ type: '', text: '' });
 
-  // Add employee form
+  // Add / Edit employee form
+  const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,19 +57,49 @@ export function AdminDashboard({ currentUser }) {
     loadAll().catch((err) => setMessage({ type: 'error', text: err.message }));
   }, []);
 
-  async function handleAddEmployee(e) {
+  function startEditEmployee(emp) {
+    setEditingId(emp.id);
+    setName(emp.name);
+    setEmail(emp.email);
+    setPassword('');
+    setDepartment(emp.department || 'General');
+    setRole(emp.role);
+    setMessage({ type: '', text: '' });
+  }
+
+  function cancelEditEmployee() {
+    setEditingId(null);
+    setName('');
+    setEmail('');
+    setPassword('');
+    setDepartment('Engineering');
+    setRole('employee');
+  }
+
+  async function handleSaveEmployee(e) {
     e.preventDefault();
     setBusy(true);
     setMessage({ type: '', text: '' });
     try {
-      await apiRequest('/admin/employees', {
-        method: 'POST',
-        body: JSON.stringify({ name, email, password, department, role }),
-      });
-      setName('');
-      setEmail('');
-      setPassword('');
-      setMessage({ type: 'success', text: 'Employee added successfully!' });
+      if (editingId) {
+        const payload = { name, email, department, role };
+        if (password.trim()) payload.password = password;
+        await apiRequest(`/admin/employees/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        cancelEditEmployee();
+        setMessage({ type: 'success', text: 'Employee updated successfully!' });
+      } else {
+        await apiRequest('/admin/employees', {
+          method: 'POST',
+          body: JSON.stringify({ name, email, password, department, role }),
+        });
+        setName('');
+        setEmail('');
+        setPassword('');
+        setMessage({ type: 'success', text: 'Employee added successfully!' });
+      }
       await loadAll();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -440,8 +471,8 @@ export function AdminDashboard({ currentUser }) {
       {tab === 'employees' && (
         <div className="grid-2 tab-panel">
           <div className="card">
-            <h2 className="card-title">Add New Employee</h2>
-            <form onSubmit={handleAddEmployee} className="form-grid">
+            <h2 className="card-title">{editingId ? 'Edit Employee' : 'Add New Employee'}</h2>
+            <form onSubmit={handleSaveEmployee} className="form-grid">
               <label>
                 Full Name
                 <input
@@ -462,11 +493,11 @@ export function AdminDashboard({ currentUser }) {
                 />
               </label>
               <label>
-                Password
+                Password {editingId && <span className="muted">(optional)</span>}
                 <input
                   type="password"
-                  required
-                  placeholder="Minimum 6 characters"
+                  required={!editingId}
+                  placeholder={editingId ? 'Leave blank to keep current password' : 'Minimum 6 characters'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -486,9 +517,16 @@ export function AdminDashboard({ currentUser }) {
                   <option value="admin">Admin</option>
                 </select>
               </label>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? 'Adding...' : 'Add Employee'}
-              </button>
+              <div className="actions-row">
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  {busy ? 'Saving...' : editingId ? 'Update Employee' : 'Add Employee'}
+                </button>
+                {editingId && (
+                  <button type="button" className="btn btn-ghost" onClick={cancelEditEmployee}>
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           </div>
 
@@ -513,16 +551,24 @@ export function AdminDashboard({ currentUser }) {
                       <td>{emp.department}</td>
                       <td>{emp.role}</td>
                       <td>
-                        {emp.id !== currentUser.id ? (
+                        <div className="actions-row">
                           <button
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleDeleteEmployee(emp.id, emp.name)}
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => startEditEmployee(emp)}
                           >
-                            Delete
+                            Edit
                           </button>
-                        ) : (
-                          <span className="muted">You</span>
-                        )}
+                          {emp.id !== currentUser.id ? (
+                            <button
+                              className="btn btn-danger btn-sm"
+                              onClick={() => handleDeleteEmployee(emp.id, emp.name)}
+                            >
+                              Delete
+                            </button>
+                          ) : (
+                            <span className="muted" style={{ alignSelf: 'center', fontSize: 12 }}>You</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
