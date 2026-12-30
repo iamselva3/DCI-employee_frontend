@@ -64,6 +64,34 @@ export function EmployeeDashboard() {
     }
   }
 
+  async function handleStartLunch() {
+    setBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await apiRequest('/attendance/lunch-start', { method: 'POST' });
+      setMessage({ type: 'success', text: 'Lunch break started!' });
+      await loadData();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleEndLunch() {
+    setBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await apiRequest('/attendance/lunch-end', { method: 'POST' });
+      setMessage({ type: 'success', text: 'Lunch break ended!' });
+      await loadData();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleApplyPermission(e) {
     e.preventDefault();
     setBusy(true);
@@ -99,15 +127,34 @@ export function EmployeeDashboard() {
           <div className="clock-display">{now.toLocaleTimeString()}</div>
 
           {todayRecord ? (
-            <p className="muted" style={{ marginBottom: 16 }}>
-              Clock In: <strong>{new Date(todayRecord.clockIn).toLocaleTimeString()}</strong>
-              {todayRecord.clockOut && (
-                <>
-                  {' '}• Clock Out: <strong>{new Date(todayRecord.clockOut).toLocaleTimeString()}</strong> (
-                  {todayRecord.totalMinutes} min)
-                </>
+            <div className="muted" style={{ marginBottom: 16 }}>
+              <div>
+                Clock In: <strong>{new Date(todayRecord.clockIn).toLocaleTimeString()}</strong>
+                {todayRecord.clockOut && (
+                  <>
+                    {' '}• Clock Out: <strong>{new Date(todayRecord.clockOut).toLocaleTimeString()}</strong> (
+                    {todayRecord.totalMinutes} min)
+                  </>
+                )}
+              </div>
+              {todayRecord.lunchStart && (
+                <div style={{ marginTop: 4 }}>
+                  Lunch:{' '}
+                  {todayRecord.lunchEnd ? (
+                    <>
+                      <strong>{todayRecord.lunchMinutes} min</strong>
+                      {todayRecord.excessLunchMinutes > 0 && (
+                        <span style={{ color: 'var(--danger)' }}>
+                          {' '}({todayRecord.excessLunchMinutes} min deducted)
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <strong>In progress since {new Date(todayRecord.lunchStart).toLocaleTimeString()}</strong>
+                  )}
+                </div>
               )}
-            </p>
+            </div>
           ) : (
             <p className="muted" style={{ marginBottom: 16 }}>
               You have not clocked in yet today.
@@ -121,6 +168,20 @@ export function EmployeeDashboard() {
               disabled={busy || Boolean(todayRecord)}
             >
               Clock In
+            </button>
+            <button
+              className="btn btn-ghost"
+              onClick={handleStartLunch}
+              disabled={busy || !todayRecord || Boolean(todayRecord?.clockOut) || Boolean(todayRecord?.lunchStart)}
+            >
+              Start Lunch
+            </button>
+            <button
+              className="btn btn-ghost"
+              onClick={handleEndLunch}
+              disabled={busy || !todayRecord?.lunchStart || Boolean(todayRecord?.lunchEnd) || Boolean(todayRecord?.clockOut)}
+            >
+              End Lunch
             </button>
             <button
               className="btn btn-danger"
@@ -226,14 +287,15 @@ export function EmployeeDashboard() {
               <tr>
                 <th>Date</th>
                 <th>Clock In</th>
+                <th>Lunch</th>
                 <th>Clock Out</th>
-                <th>Duration</th>
+                <th>Working Hrs</th>
               </tr>
             </thead>
             <tbody>
               {attendance.length === 0 ? (
                 <tr>
-                  <td colSpan="4" className="muted">
+                  <td colSpan="5" className="muted">
                     No attendance records yet.
                   </td>
                 </tr>
@@ -250,6 +312,13 @@ export function EmployeeDashboard() {
                     </td>
                     <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
                     <td>
+                      {a.lunchMinutes
+                        ? `${a.lunchMinutes}m${a.excessLunchMinutes ? ` (-${a.excessLunchMinutes}m)` : ''}`
+                        : a.lunchStart
+                        ? 'On lunch'
+                        : '—'}
+                    </td>
+                    <td>
                       {a.clockOut ? (
                         new Date(a.clockOut).toLocaleTimeString()
                       ) : (
@@ -258,7 +327,7 @@ export function EmployeeDashboard() {
                         </span>
                       )}
                     </td>
-                    <td>{a.totalMinutes ? `${a.totalMinutes} min` : '—'}</td>
+                    <td>{a.totalMinutes ? `${(a.totalMinutes / 60).toFixed(2)} hrs (${a.totalMinutes}m)` : '—'}</td>
                   </tr>
                 ))
               )}

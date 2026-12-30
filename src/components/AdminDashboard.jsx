@@ -31,12 +31,13 @@ export function AdminDashboard({ currentUser }) {
   // Edit employee modal state
   const [editModal, setEditModal] = useState(null);
 
-  // Office location form
+  // Office & break settings form
   const [officeEnabled, setOfficeEnabled] = useState(false);
   const [officeName, setOfficeName] = useState('Main Office');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [radiusMeters, setRadiusMeters] = useState(100);
+  const [lunchBreakLimitMinutes, setLunchBreakLimitMinutes] = useState(30);
 
   // Admin mark leave / permission form
   const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
@@ -65,6 +66,7 @@ export function AdminDashboard({ currentUser }) {
       setLatitude(officeData.office.latitude ? String(officeData.office.latitude) : '');
       setLongitude(officeData.office.longitude ? String(officeData.office.longitude) : '');
       setRadiusMeters(officeData.office.radiusMeters || 100);
+      setLunchBreakLimitMinutes(officeData.office.lunchBreakLimitMinutes ?? 30);
     }
   }
 
@@ -218,13 +220,14 @@ export function AdminDashboard({ currentUser }) {
           latitude: Number(latitude) || 0,
           longitude: Number(longitude) || 0,
           radiusMeters: Number(radiusMeters) || 100,
+          lunchBreakLimitMinutes: Number(lunchBreakLimitMinutes) || 0,
         }),
       });
       setMessage({
         type: 'success',
         text: officeEnabled
-          ? 'Office location restriction turned ON.'
-          : 'Office location restriction turned OFF. Employees can log in from anywhere.',
+          ? `Settings saved (Geofence ON, Lunch limit ${lunchBreakLimitMinutes} min).`
+          : `Settings saved (Geofence OFF, Lunch limit ${lunchBreakLimitMinutes} min).`,
       });
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -308,7 +311,7 @@ export function AdminDashboard({ currentUser }) {
           className={`tab ${tab === 'office' ? 'active' : ''}`}
           onClick={() => setTab('office')}
         >
-          Office Location
+          Office &amp; Break
         </button>
       </div>
 
@@ -706,12 +709,23 @@ export function AdminDashboard({ currentUser }) {
 
       {tab === 'office' && (
         <div className="card tab-panel" style={{ maxWidth: 560 }}>
-          <h2 className="card-title">Office Location (Geofence)</h2>
+          <h2 className="card-title">Office &amp; Lunch Break Settings</h2>
           <p className="muted" style={{ marginBottom: 16 }}>
-            Turn this ON to restrict employee login to the office radius, or OFF to allow login from anywhere.
+            Configure the allowed lunch break limit (excess minutes are deducted from working hours) and optional office geofence.
           </p>
 
           <form onSubmit={handleSaveOffice} className="form-grid">
+            <label>
+              Allowed Lunch Break (minutes)
+              <input
+                type="number"
+                min="0"
+                max="240"
+                required
+                value={lunchBreakLimitMinutes}
+                onChange={(e) => setLunchBreakLimitMinutes(e.target.value)}
+              />
+            </label>
             <label
               style={{
                 display: 'flex',
