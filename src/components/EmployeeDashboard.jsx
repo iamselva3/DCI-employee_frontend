@@ -9,6 +9,7 @@ export function EmployeeDashboard() {
   const [permissions, setPermissions] = useState([]);
   const [type, setType] = useState('Leave');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [hours, setHours] = useState('');
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
@@ -69,8 +70,9 @@ export function EmployeeDashboard() {
     try {
       await apiRequest('/permissions', {
         method: 'POST',
-        body: JSON.stringify({ type, date, reason }),
+        body: JSON.stringify({ type, date, hours, reason }),
       });
+      setHours('');
       setReason('');
       setMessage({ type: 'success', text: 'Permission request submitted!' });
       await loadData();
@@ -147,6 +149,17 @@ export function EmployeeDashboard() {
               Date
               <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
+
+            {type !== 'Leave' && (
+              <label>
+                Permission Duration (optional)
+                <input
+                  placeholder="e.g. 1 Hr, 2 Hrs, 1.30 Hr"
+                  value={hours}
+                  onChange={(e) => setHours(e.target.value)}
+                />
+              </label>
+            )}
 
             <label>
               Reason

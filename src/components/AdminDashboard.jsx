@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../api/client.js';
+import { ReportsTab } from './ReportsTab.jsx';
 
 function groupAttendanceByDate(records) {
   const groups = new Map();
@@ -202,6 +203,12 @@ export function AdminDashboard({ currentUser }) {
           onClick={() => setTab('attendance')}
         >
           Date-wise Logs
+        </button>
+        <button
+          className={`tab ${tab === 'reports' ? 'active' : ''}`}
+          onClick={() => setTab('reports')}
+        >
+          Export Reports
         </button>
         <button
           className={`tab ${tab === 'employees' ? 'active' : ''}`}
@@ -524,6 +531,14 @@ export function AdminDashboard({ currentUser }) {
             </div>
           </div>
         </div>
+      )}
+
+      {tab === 'reports' && (
+        <ReportsTab
+          employees={employees}
+          attendance={attendance}
+          permissions={permissions}
+        />
       )}
 
       {tab === 'office' && (
