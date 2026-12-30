@@ -90,7 +90,7 @@ export function EmployeeDashboard() {
       )}
 
       <div className="grid-2">
-        <div className="card">
+        <div className="card stagger-1">
           <h2 className="card-title">Today&apos;s Attendance</h2>
           <p className="muted">{now.toDateString()}</p>
           <div className="clock-display">{now.toLocaleTimeString()}</div>
@@ -129,7 +129,7 @@ export function EmployeeDashboard() {
           </div>
         </div>
 
-        <div className="card">
+        <div className="card stagger-2">
           <h2 className="card-title">Apply for Permission</h2>
           <form onSubmit={handleApplyPermission} className="form-grid">
             <label>
@@ -166,7 +166,7 @@ export function EmployeeDashboard() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card stagger-3">
         <h2 className="card-title">My Permission Requests</h2>
         <div className="table-wrap">
           <table>
@@ -204,7 +204,7 @@ export function EmployeeDashboard() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card stagger-4">
         <h2 className="card-title">Attendance History</h2>
         <div className="table-wrap">
           <table>
@@ -228,7 +228,15 @@ export function EmployeeDashboard() {
                   <tr key={a.id}>
                     <td>{a.date}</td>
                     <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
-                    <td>{a.clockOut ? new Date(a.clockOut).toLocaleTimeString() : 'Active'}</td>
+                    <td>
+                      {a.clockOut ? (
+                        new Date(a.clockOut).toLocaleTimeString()
+                      ) : (
+                        <span className="badge badge-approved">
+                          <span className="live-dot" /> Active
+                        </span>
+                      )}
+                    </td>
                     <td>{a.totalMinutes ? `${a.totalMinutes} min` : '—'}</td>
                   </tr>
                 ))

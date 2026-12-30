@@ -91,15 +91,15 @@ export function AdminDashboard({ currentUser }) {
       )}
 
       <div className="stats-grid">
-        <div className="stat-card">
+        <div className="stat-card stagger-1">
           <div className="stat-label">Total Staff</div>
           <div className="stat-value">{employees.length}</div>
         </div>
-        <div className="stat-card">
+        <div className="stat-card stagger-2">
           <div className="stat-label">Clocked In Today</div>
           <div className="stat-value">{clockedInToday}</div>
         </div>
-        <div className="stat-card">
+        <div className="stat-card stagger-3">
           <div className="stat-label">Pending Permissions</div>
           <div className="stat-value">{pendingCount}</div>
         </div>
@@ -127,7 +127,7 @@ export function AdminDashboard({ currentUser }) {
       </div>
 
       {tab === 'permissions' && (
-        <div className="card">
+        <div className="card tab-panel">
           <h2 className="card-title">All Permission Requests</h2>
           <div className="table-wrap">
             <table>
@@ -188,7 +188,7 @@ export function AdminDashboard({ currentUser }) {
       )}
 
       {tab === 'employees' && (
-        <div className="grid-2">
+        <div className="grid-2 tab-panel">
           <div className="card">
             <h2 className="card-title">Add New Employee</h2>
             <form onSubmit={handleAddEmployee} className="form-grid">
@@ -284,7 +284,7 @@ export function AdminDashboard({ currentUser }) {
       )}
 
       {tab === 'attendance' && (
-        <div className="card">
+        <div className="card tab-panel">
           <h2 className="card-title">All Attendance Logs</h2>
           <div className="table-wrap">
             <table>
@@ -310,7 +310,15 @@ export function AdminDashboard({ currentUser }) {
                       <td>{a.userName}</td>
                       <td>{a.date}</td>
                       <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
-                      <td>{a.clockOut ? new Date(a.clockOut).toLocaleTimeString() : 'Active'}</td>
+                      <td>
+                        {a.clockOut ? (
+                          new Date(a.clockOut).toLocaleTimeString()
+                        ) : (
+                          <span className="badge badge-approved">
+                            <span className="live-dot" /> Active
+                          </span>
+                        )}
+                      </td>
                       <td>{a.totalMinutes ? `${a.totalMinutes} min` : '—'}</td>
                     </tr>
                   ))

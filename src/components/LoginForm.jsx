@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { apiRequest } from '../api/client.js';
+import { BrandLogo } from './BrandLogo.jsx';
 
 export function LoginForm({ onLogin }) {
   const [email, setEmail] = useState('');
@@ -28,11 +29,13 @@ export function LoginForm({ onLogin }) {
   return (
     <div className="login-wrap">
       <div className="card">
-        <div className="brand" style={{ marginBottom: 16 }}>
-          <div className="brand-badge">EP</div>
+        <div className="brand" style={{ marginBottom: 22 }}>
+          <BrandLogo size={44} />
           <div>
-            <h1 style={{ fontSize: 20 }}>Employee Portal</h1>
-            <p className="muted">Sign in to clock in or manage requests</p>
+            <h1 className="login-heading">DCI Employee Portal</h1>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Sign in to clock in or manage requests
+            </p>
           </div>
         </div>
 
@@ -66,7 +69,7 @@ export function LoginForm({ onLogin }) {
           </button>
         </form>
 
-        <p className="muted" style={{ marginTop: 16, fontSize: 12 }}>
+        <p className="muted" style={{ marginTop: 18, fontSize: 12 }}>
           Default Admin: <strong>admin@company.com</strong> / <strong>admin123</strong>
         </p>
       </div>
