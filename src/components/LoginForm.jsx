@@ -43,11 +43,16 @@ export function LoginForm({ onLogin }) {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setStatusNote('Checking office location...');
+    setStatusNote('Signing in...');
 
     try {
-      const coords = await getCurrentCoordinates();
-      setStatusNote('Signing in...');
+      const cfg = await apiRequest('/auth/login-config').catch(() => ({ requireLocation: false }));
+      let coords = null;
+      if (cfg.requireLocation) {
+        setStatusNote('Checking office location...');
+        coords = await getCurrentCoordinates();
+        setStatusNote('Signing in...');
+      }
 
       const data = await apiRequest('/auth/login', {
         method: 'POST',

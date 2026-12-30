@@ -29,11 +29,11 @@ export function AdminDashboard({ currentUser }) {
   const [busy, setBusy] = useState(false);
 
   // Office location form
+  const [officeEnabled, setOfficeEnabled] = useState(false);
   const [officeName, setOfficeName] = useState('Main Office');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [radiusMeters, setRadiusMeters] = useState(100);
-  const [officeSaved, setOfficeSaved] = useState(false);
 
   // Admin mark leave / permission form
   const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
@@ -57,11 +57,11 @@ export function AdminDashboard({ currentUser }) {
     setPermissions(permData.permissions);
     setAttendance(attData.records);
     if (officeData.office) {
+      setOfficeEnabled(Boolean(officeData.office.enabled));
       setOfficeName(officeData.office.officeName || 'Main Office');
-      setLatitude(String(officeData.office.latitude));
-      setLongitude(String(officeData.office.longitude));
+      setLatitude(officeData.office.latitude ? String(officeData.office.latitude) : '');
+      setLongitude(officeData.office.longitude ? String(officeData.office.longitude) : '');
       setRadiusMeters(officeData.office.radiusMeters || 100);
-      setOfficeSaved(true);
     }
   }
 
@@ -199,14 +199,19 @@ export function AdminDashboard({ currentUser }) {
       await apiRequest('/admin/office-location', {
         method: 'PUT',
         body: JSON.stringify({
+          enabled: officeEnabled,
           officeName,
-          latitude: Number(latitude),
-          longitude: Number(longitude),
+          latitude: Number(latitude) || 0,
+          longitude: Number(longitude) || 0,
           radiusMeters: Number(radiusMeters) || 100,
         }),
       });
-      setOfficeSaved(true);
-      setMessage({ type: 'success', text: 'Office geofence saved! Employees must be within range to log in.' });
+      setMessage({
+        type: 'success',
+        text: officeEnabled
+          ? 'Office location restriction turned ON.'
+          : 'Office location restriction turned OFF. Employees can log in from anywhere.',
+      });
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
     } finally {
@@ -249,7 +254,7 @@ export function AdminDashboard({ currentUser }) {
         <div className="stat-card stagger-4">
           <div className="stat-label">Office Geofence</div>
           <div className="stat-value" style={{ fontSize: 24, paddingTop: 8 }}>
-            {officeSaved ? `${radiusMeters}m` : 'Off'}
+            {officeEnabled ? `${radiusMeters}m` : 'Off'}
           </div>
         </div>
       </div>
@@ -694,17 +699,45 @@ export function AdminDashboard({ currentUser }) {
 
       {tab === 'office' && (
         <div className="card tab-panel" style={{ maxWidth: 560 }}>
-          <h2 className="card-title">Office Location (100m Geofence)</h2>
+          <h2 className="card-title">Office Location (Geofence)</h2>
           <p className="muted" style={{ marginBottom: 16 }}>
-            Employees can only log in when they are within the configured radius of the office.
-            Indoor Wi-Fi or desktop GPS can vary by 100–200m; increase the radius if needed.
+            Turn this ON to restrict employee login to the office radius, or OFF to allow login from anywhere.
           </p>
 
           <form onSubmit={handleSaveOffice} className="form-grid">
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'var(--bg)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={officeEnabled}
+                onChange={(e) => setOfficeEnabled(e.target.checked)}
+                style={{ width: 18, height: 18, accentColor: 'var(--primary)' }}
+              />
+              <span>
+                <strong>Require Office Location for Employee Login</strong>
+                <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                  {officeEnabled
+                    ? 'ON — Employees must be within the allowed radius.'
+                    : 'OFF — Employees can log in from anywhere.'}
+                </span>
+              </span>
+            </label>
+
             <label>
               Office Name
               <input
-                required
+                required={officeEnabled}
                 value={officeName}
                 onChange={(e) => setOfficeName(e.target.value)}
                 placeholder="Main Office"
@@ -717,7 +750,7 @@ export function AdminDashboard({ currentUser }) {
                 <input
                   type="number"
                   step="any"
-                  required
+                  required={officeEnabled}
                   value={latitude}
                   onChange={(e) => setLatitude(e.target.value)}
                   placeholder="e.g. 13.082680"
@@ -729,7 +762,7 @@ export function AdminDashboard({ currentUser }) {
                 <input
                   type="number"
                   step="any"
-                  required
+                  required={officeEnabled}
                   value={longitude}
                   onChange={(e) => setLongitude(e.target.value)}
                   placeholder="e.g. 80.270718"
