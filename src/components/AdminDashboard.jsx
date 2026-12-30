@@ -19,14 +19,16 @@ export function AdminDashboard({ currentUser }) {
   const [attendance, setAttendance] = useState([]);
   const [message, setMessage] = useState({ type: '', text: '' });
 
-  // Add / Edit employee form
-  const [editingId, setEditingId] = useState(null);
+  // Add employee form
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [department, setDepartment] = useState('Engineering');
   const [role, setRole] = useState('employee');
   const [busy, setBusy] = useState(false);
+
+  // Edit employee modal state
+  const [editModal, setEditModal] = useState(null);
 
   // Office location form
   const [officeEnabled, setOfficeEnabled] = useState(false);
@@ -70,48 +72,59 @@ export function AdminDashboard({ currentUser }) {
   }, []);
 
   function startEditEmployee(emp) {
-    setEditingId(emp.id);
-    setName(emp.name);
-    setEmail(emp.email);
-    setPassword('');
-    setDepartment(emp.department || 'General');
-    setRole(emp.role);
+    setEditModal({
+      id: emp.id,
+      name: emp.name,
+      email: emp.email,
+      password: '',
+      department: emp.department || 'General',
+      role: emp.role,
+    });
     setMessage({ type: '', text: '' });
   }
 
-  function cancelEditEmployee() {
-    setEditingId(null);
-    setName('');
-    setEmail('');
-    setPassword('');
-    setDepartment('Engineering');
-    setRole('employee');
-  }
-
-  async function handleSaveEmployee(e) {
+  async function handleAddEmployee(e) {
     e.preventDefault();
     setBusy(true);
     setMessage({ type: '', text: '' });
     try {
-      if (editingId) {
-        const payload = { name, email, department, role };
-        if (password.trim()) payload.password = password;
-        await apiRequest(`/admin/employees/${editingId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-        cancelEditEmployee();
-        setMessage({ type: 'success', text: 'Employee updated successfully!' });
-      } else {
-        await apiRequest('/admin/employees', {
-          method: 'POST',
-          body: JSON.stringify({ name, email, password, department, role }),
-        });
-        setName('');
-        setEmail('');
-        setPassword('');
-        setMessage({ type: 'success', text: 'Employee added successfully!' });
+      await apiRequest('/admin/employees', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, department, role }),
+      });
+      setName('');
+      setEmail('');
+      setPassword('');
+      setMessage({ type: 'success', text: 'Employee added successfully!' });
+      await loadAll();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpdateEmployee(e) {
+    e.preventDefault();
+    if (!editModal) return;
+    setBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      const payload = {
+        name: editModal.name,
+        email: editModal.email,
+        department: editModal.department,
+        role: editModal.role,
+      };
+      if (editModal.password.trim()) {
+        payload.password = editModal.password;
       }
+      await apiRequest(`/admin/employees/${editModal.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setEditModal(null);
+      setMessage({ type: 'success', text: 'Employee updated successfully!' });
       await loadAll();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -581,8 +594,8 @@ export function AdminDashboard({ currentUser }) {
       {tab === 'employees' && (
         <div className="tab-panel">
           <div className="card">
-            <h2 className="card-title">{editingId ? 'Edit Employee' : 'Add New Employee'}</h2>
-            <form onSubmit={handleSaveEmployee} className="actions-row" style={{ alignItems: 'flex-end' }}>
+            <h2 className="card-title">Add New Employee</h2>
+            <form onSubmit={handleAddEmployee} className="actions-row" style={{ alignItems: 'flex-end' }}>
               <label style={{ minWidth: 160, flex: 1 }}>
                 Full Name
                 <input
@@ -603,11 +616,11 @@ export function AdminDashboard({ currentUser }) {
                 />
               </label>
               <label style={{ minWidth: 170, flex: 1 }}>
-                Password {editingId && <span className="muted">(optional)</span>}
+                Password
                 <input
                   type="password"
-                  required={!editingId}
-                  placeholder={editingId ? 'Keep current' : 'Min 6 chars'}
+                  required
+                  placeholder="Min 6 chars"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -627,16 +640,9 @@ export function AdminDashboard({ currentUser }) {
                   <option value="admin">Admin</option>
                 </select>
               </label>
-              <div className="actions-row">
-                <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy ? 'Saving...' : editingId ? 'Update' : 'Add Employee'}
-                </button>
-                {editingId && (
-                  <button type="button" className="btn btn-ghost" onClick={cancelEditEmployee}>
-                    Cancel
-                  </button>
-                )}
-              </div>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? 'Adding...' : 'Add Employee'}
+              </button>
             </form>
           </div>
 
@@ -795,6 +801,95 @@ export function AdminDashboard({ currentUser }) {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {editModal && (
+        <div className="modal-backdrop" onClick={() => setEditModal(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h2 className="card-title" style={{ marginBottom: 2 }}>
+                  Edit Employee
+                </h2>
+                <p className="muted" style={{ fontSize: 12 }}>
+                  ID: <code>{editModal.id}</code>
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setEditModal(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateEmployee} className="form-grid">
+              <label>
+                Full Name
+                <input
+                  required
+                  value={editModal.name}
+                  onChange={(e) => setEditModal({ ...editModal, name: e.target.value })}
+                />
+              </label>
+
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  value={editModal.email}
+                  onChange={(e) => setEditModal({ ...editModal, email: e.target.value })}
+                />
+              </label>
+
+              <label>
+                New Password (optional)
+                <input
+                  type="password"
+                  placeholder="Leave blank to keep current password"
+                  value={editModal.password}
+                  onChange={(e) => setEditModal({ ...editModal, password: e.target.value })}
+                />
+              </label>
+
+              <div className="grid-2">
+                <label>
+                  Department
+                  <input
+                    value={editModal.department}
+                    onChange={(e) => setEditModal({ ...editModal, department: e.target.value })}
+                  />
+                </label>
+
+                <label>
+                  Role
+                  <select
+                    value={editModal.role}
+                    onChange={(e) => setEditModal({ ...editModal, role: e.target.value })}
+                  >
+                    <option value="employee">Employee</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setEditModal(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  {busy ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
