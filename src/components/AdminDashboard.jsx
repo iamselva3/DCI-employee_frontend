@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../api/client.js';
 import { ReportsTab } from './ReportsTab.jsx';
+import { toLocalIsoDate } from '../utils/exportAttendanceReport.js';
 
 function groupAttendanceByDate(records) {
   const groups = new Map();
@@ -213,7 +214,7 @@ export function AdminDashboard({ currentUser }) {
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toLocalIsoDate();
   const todayAttendance = useMemo(
     () => attendance.filter((a) => a.date === today),
     [attendance, today]
@@ -573,11 +574,11 @@ export function AdminDashboard({ currentUser }) {
       )}
 
       {tab === 'employees' && (
-        <div className="grid-2 tab-panel">
+        <div className="tab-panel">
           <div className="card">
             <h2 className="card-title">{editingId ? 'Edit Employee' : 'Add New Employee'}</h2>
-            <form onSubmit={handleSaveEmployee} className="form-grid">
-              <label>
+            <form onSubmit={handleSaveEmployee} className="actions-row" style={{ alignItems: 'flex-end' }}>
+              <label style={{ minWidth: 160, flex: 1 }}>
                 Full Name
                 <input
                   required
@@ -586,7 +587,7 @@ export function AdminDashboard({ currentUser }) {
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              <label>
+              <label style={{ minWidth: 190, flex: 1 }}>
                 Email
                 <input
                   type="email"
@@ -596,25 +597,25 @@ export function AdminDashboard({ currentUser }) {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
-              <label>
+              <label style={{ minWidth: 170, flex: 1 }}>
                 Password {editingId && <span className="muted">(optional)</span>}
                 <input
                   type="password"
                   required={!editingId}
-                  placeholder={editingId ? 'Leave blank to keep current password' : 'Minimum 6 characters'}
+                  placeholder={editingId ? 'Keep current' : 'Min 6 chars'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </label>
-              <label>
+              <label style={{ minWidth: 140 }}>
                 Department
                 <input
-                  placeholder="Engineering"
+                  placeholder="General"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                 />
               </label>
-              <label>
+              <label style={{ minWidth: 120 }}>
                 Role
                 <select value={role} onChange={(e) => setRole(e.target.value)}>
                   <option value="employee">Employee</option>
@@ -623,7 +624,7 @@ export function AdminDashboard({ currentUser }) {
               </label>
               <div className="actions-row">
                 <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy ? 'Saving...' : editingId ? 'Update Employee' : 'Add Employee'}
+                  {busy ? 'Saving...' : editingId ? 'Update' : 'Add Employee'}
                 </button>
                 {editingId && (
                   <button type="button" className="btn btn-ghost" onClick={cancelEditEmployee}>
@@ -696,6 +697,7 @@ export function AdminDashboard({ currentUser }) {
           <h2 className="card-title">Office Location (100m Geofence)</h2>
           <p className="muted" style={{ marginBottom: 16 }}>
             Employees can only log in when they are within the configured radius of the office.
+            Indoor Wi-Fi or desktop GPS can vary by 100–200m; increase the radius if needed.
           </p>
 
           <form onSubmit={handleSaveOffice} className="form-grid">

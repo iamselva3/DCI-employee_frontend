@@ -2,6 +2,13 @@ import ExcelJS from 'exceljs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+export function toLocalIsoDate(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function formatReportDateHeader(isoDate) {
   const [y, m, d] = isoDate.split('-').map(Number);
   return `${String(d).padStart(2, '0')}-${MONTHS[m - 1]}-${y}`;
@@ -19,10 +26,12 @@ export function formatClockTime(dateVal) {
 
 export function getDatesInRange(startDate, endDate) {
   const dates = [];
-  const cur = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
+  const [sy, sm, sd] = startDate.split('-').map(Number);
+  const [ey, em, ed] = endDate.split('-').map(Number);
+  const cur = new Date(sy, sm - 1, sd);
+  const end = new Date(ey, em - 1, ed);
   while (cur <= end && dates.length < 62) {
-    dates.push(cur.toISOString().slice(0, 10));
+    dates.push(toLocalIsoDate(cur));
     cur.setDate(cur.getDate() + 1);
   }
   return dates;
@@ -78,7 +87,6 @@ export async function exportAttendanceExcel({ employees, attendance, permissions
     right: { style: 'thin', color: { argb: 'FF000000' } },
   };
 
-  // Row 1: S.No, Name, and merged Date headers
   const row1 = sheet.getRow(1);
   row1.getCell(1).value = 'S.No';
   row1.getCell(2).value = 'Name';
@@ -101,7 +109,6 @@ export async function exportAttendanceExcel({ employees, attendance, permissions
     row2.getCell(startCol + 3).value = 'Total Hrs';
   });
 
-  // Style headers
   [1, 2].forEach((rIdx) => {
     const r = sheet.getRow(rIdx);
     r.height = 22;
@@ -112,7 +119,6 @@ export async function exportAttendanceExcel({ employees, attendance, permissions
     });
   });
 
-  // Data rows
   const matrix = buildReportMatrix({ employees, attendance, permissions, dates });
   matrix.forEach((empRow, rIdx) => {
     const excelRow = sheet.getRow(3 + rIdx);
@@ -160,7 +166,6 @@ export async function exportAttendanceExcel({ employees, attendance, permissions
     });
   });
 
-  // Column widths
   sheet.getColumn(1).width = 6;
   sheet.getColumn(2).width = 22;
   for (let c = 3; c <= 2 + dates.length * 4; c++) {

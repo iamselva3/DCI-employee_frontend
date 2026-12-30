@@ -13,9 +13,21 @@ function getCurrentCoordinates() {
         resolve({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
         }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      () => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) =>
+            resolve({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+            }),
+          () => resolve(null),
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+        );
+      },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
     );
   });
 }
@@ -42,7 +54,13 @@ export function LoginForm({ onLogin }) {
         body: JSON.stringify({
           email,
           password,
-          ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+          ...(coords
+            ? {
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                accuracy: coords.accuracy,
+              }
+            : {}),
         }),
       });
       localStorage.setItem('token', data.token);

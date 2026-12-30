@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client.js';
+import { toLocalIsoDate } from '../utils/exportAttendanceReport.js';
 
 const PERMISSION_TYPES = ['Leave', 'Late Arrival', 'Early Exit', 'Half Day', 'Personal'];
 
@@ -8,7 +9,7 @@ export function EmployeeDashboard() {
   const [attendance, setAttendance] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [type, setType] = useState('Leave');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(toLocalIsoDate());
   const [hours, setHours] = useState('');
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -32,7 +33,7 @@ export function EmployeeDashboard() {
     loadData().catch((err) => setMessage({ type: 'error', text: err.message }));
   }, []);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toLocalIsoDate();
   const todayRecord = attendance.find((r) => r.date === today);
 
   async function handleClockIn() {

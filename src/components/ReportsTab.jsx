@@ -4,19 +4,21 @@ import {
   exportAttendanceExcel,
   formatReportDateHeader,
   getDatesInRange,
+  toLocalIsoDate,
 } from '../utils/exportAttendanceReport.js';
 
 function getWeekRange(anchorDate) {
-  const dt = new Date(`${anchorDate}T00:00:00`);
-  const day = dt.getDay(); // 0 Sun .. 6 Sat
+  const [y, m, d] = anchorDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const day = dt.getDay();
   const diffToMon = day === 0 ? -6 : 1 - day;
   const mon = new Date(dt);
   mon.setDate(dt.getDate() + diffToMon);
   const fri = new Date(mon);
   fri.setDate(mon.getDate() + 4);
   return {
-    start: mon.toISOString().slice(0, 10),
-    end: fri.toISOString().slice(0, 10),
+    start: toLocalIsoDate(mon),
+    end: toLocalIsoDate(fri),
   };
 }
 
@@ -30,7 +32,7 @@ function getMonthRange(ym) {
 }
 
 export function ReportsTab({ employees, attendance, permissions }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toLocalIsoDate();
   const [filterMode, setFilterMode] = useState('weekly');
   const [weekAnchor, setWeekAnchor] = useState(today);
   const [monthValue, setMonthValue] = useState(today.slice(0, 7));
