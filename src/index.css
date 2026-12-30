@@ -626,12 +626,15 @@ tbody tr:hover {
   display: grid;
   place-items: center;
   padding: 16px;
+  overflow-y: auto;
   animation: modalFadeIn 0.2s var(--ease-out) both;
 }
 
 .modal-card {
   width: 100%;
   max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);

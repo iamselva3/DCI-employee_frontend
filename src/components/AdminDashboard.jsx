@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiRequest } from '../api/client.js';
 import { ReportsTab } from './ReportsTab.jsx';
 import { toLocalIsoDate } from '../utils/exportAttendanceReport.js';
@@ -804,94 +805,96 @@ export function AdminDashboard({ currentUser }) {
         </div>
       )}
 
-      {editModal && (
-        <div className="modal-backdrop" onClick={() => setEditModal(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h2 className="card-title" style={{ marginBottom: 2 }}>
-                  Edit Employee
-                </h2>
-                <p className="muted" style={{ fontSize: 12 }}>
-                  ID: <code>{editModal.id}</code>
-                </p>
+      {editModal &&
+        createPortal(
+          <div className="modal-backdrop" onClick={() => setEditModal(null)}>
+            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <div>
+                  <h2 className="card-title" style={{ marginBottom: 2 }}>
+                    Edit Employee
+                  </h2>
+                  <p className="muted" style={{ fontSize: 12 }}>
+                    ID: <code>{editModal.id}</code>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEditModal(null)}
+                >
+                  ✕
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setEditModal(null)}
-              >
-                ✕
-              </button>
-            </div>
 
-            <form onSubmit={handleUpdateEmployee} className="form-grid">
-              <label>
-                Full Name
-                <input
-                  required
-                  value={editModal.name}
-                  onChange={(e) => setEditModal({ ...editModal, name: e.target.value })}
-                />
-              </label>
-
-              <label>
-                Email
-                <input
-                  type="email"
-                  required
-                  value={editModal.email}
-                  onChange={(e) => setEditModal({ ...editModal, email: e.target.value })}
-                />
-              </label>
-
-              <label>
-                New Password (optional)
-                <input
-                  type="password"
-                  placeholder="Leave blank to keep current password"
-                  value={editModal.password}
-                  onChange={(e) => setEditModal({ ...editModal, password: e.target.value })}
-                />
-              </label>
-
-              <div className="grid-2">
+              <form onSubmit={handleUpdateEmployee} className="form-grid">
                 <label>
-                  Department
+                  Full Name
                   <input
-                    value={editModal.department}
-                    onChange={(e) => setEditModal({ ...editModal, department: e.target.value })}
+                    required
+                    value={editModal.name}
+                    onChange={(e) => setEditModal({ ...editModal, name: e.target.value })}
                   />
                 </label>
 
                 <label>
-                  Role
-                  <select
-                    value={editModal.role}
-                    onChange={(e) => setEditModal({ ...editModal, role: e.target.value })}
-                  >
-                    <option value="employee">Employee</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                  Email
+                  <input
+                    type="email"
+                    required
+                    value={editModal.email}
+                    onChange={(e) => setEditModal({ ...editModal, email: e.target.value })}
+                  />
                 </label>
-              </div>
 
-              <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setEditModal(null)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <label>
+                  New Password (optional)
+                  <input
+                    type="password"
+                    placeholder="Leave blank to keep current password"
+                    value={editModal.password}
+                    onChange={(e) => setEditModal({ ...editModal, password: e.target.value })}
+                  />
+                </label>
+
+                <div className="grid-2">
+                  <label>
+                    Department
+                    <input
+                      value={editModal.department}
+                      onChange={(e) => setEditModal({ ...editModal, department: e.target.value })}
+                    />
+                  </label>
+
+                  <label>
+                    Role
+                    <select
+                      value={editModal.role}
+                      onChange={(e) => setEditModal({ ...editModal, role: e.target.value })}
+                    >
+                      <option value="employee">Employee</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setEditModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={busy}>
+                    {busy ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
