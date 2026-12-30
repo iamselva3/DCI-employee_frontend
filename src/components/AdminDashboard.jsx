@@ -1,8 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../api/client.js';
 
+function groupAttendanceByDate(records) {
+  const groups = new Map();
+  for (const rec of records) {
+    if (!groups.has(rec.date)) groups.set(rec.date, []);
+    groups.get(rec.date).push(rec);
+  }
+  return Array.from(groups.entries()).sort(([a], [b]) => b.localeCompare(a));
+}
+
 export function AdminDashboard({ currentUser }) {
-  const [tab, setTab] = useState('permissions');
+  const [tab, setTab] = useState('today');
   const [employees, setEmployees] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [attendance, setAttendance] = useState([]);
@@ -16,15 +25,30 @@ export function AdminDashboard({ currentUser }) {
   const [role, setRole] = useState('employee');
   const [busy, setBusy] = useState(false);
 
+  // Office location form
+  const [officeName, setOfficeName] = useState('Main Office');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [radiusMeters, setRadiusMeters] = useState(100);
+  const [officeSaved, setOfficeSaved] = useState(false);
+
   async function loadAll() {
-    const [empData, permData, attData] = await Promise.all([
+    const [empData, permData, attData, officeData] = await Promise.all([
       apiRequest('/admin/employees'),
       apiRequest('/permissions?scope=all'),
       apiRequest('/attendance?scope=all'),
+      apiRequest('/admin/office-location'),
     ]);
     setEmployees(empData.employees);
     setPermissions(permData.permissions);
     setAttendance(attData.records);
+    if (officeData.office) {
+      setOfficeName(officeData.office.officeName || 'Main Office');
+      setLatitude(String(officeData.office.latitude));
+      setLongitude(String(officeData.office.longitude));
+      setRadiusMeters(officeData.office.radiusMeters || 100);
+      setOfficeSaved(true);
+    }
   }
 
   useEffect(() => {
@@ -78,9 +102,58 @@ export function AdminDashboard({ currentUser }) {
     }
   }
 
-  const pendingCount = permissions.filter((p) => p.status === 'pending').length;
+  function handleUseCurrentLocation() {
+    if (!navigator.geolocation) {
+      setMessage({ type: 'error', text: 'Geolocation is not supported by your browser.' });
+      return;
+    }
+    setMessage({ type: '', text: '' });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6));
+        setLongitude(pos.coords.longitude.toFixed(6));
+        setMessage({ type: 'success', text: 'Current coordinates captured. Click Save Office Location.' });
+      },
+      () => {
+        setMessage({ type: 'error', text: 'Unable to get your location. Please allow location access.' });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function handleSaveOffice(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await apiRequest('/admin/office-location', {
+        method: 'PUT',
+        body: JSON.stringify({
+          officeName,
+          latitude: Number(latitude),
+          longitude: Number(longitude),
+          radiusMeters: Number(radiusMeters) || 100,
+        }),
+      });
+      setOfficeSaved(true);
+      setMessage({ type: 'success', text: 'Office geofence saved! Employees must be within range to log in.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const today = new Date().toISOString().slice(0, 10);
-  const clockedInToday = attendance.filter((a) => a.date === today).length;
+  const todayAttendance = useMemo(
+    () => attendance.filter((a) => a.date === today),
+    [attendance, today]
+  );
+  const groupedAttendance = useMemo(() => groupAttendanceByDate(attendance), [attendance]);
+  const pendingPermissions = useMemo(
+    () => permissions.filter((p) => p.status === 'pending'),
+    [permissions]
+  );
 
   return (
     <div>
@@ -92,39 +165,155 @@ export function AdminDashboard({ currentUser }) {
 
       <div className="stats-grid">
         <div className="stat-card stagger-1">
+          <div className="stat-label">Today&apos;s Logins</div>
+          <div className="stat-value">{todayAttendance.length}</div>
+        </div>
+        <div className="stat-card stagger-2">
+          <div className="stat-label">Pending Permissions</div>
+          <div className="stat-value">{pendingPermissions.length}</div>
+        </div>
+        <div className="stat-card stagger-3">
           <div className="stat-label">Total Staff</div>
           <div className="stat-value">{employees.length}</div>
         </div>
-        <div className="stat-card stagger-2">
-          <div className="stat-label">Clocked In Today</div>
-          <div className="stat-value">{clockedInToday}</div>
-        </div>
-        <div className="stat-card stagger-3">
-          <div className="stat-label">Pending Permissions</div>
-          <div className="stat-value">{pendingCount}</div>
+        <div className="stat-card stagger-4">
+          <div className="stat-label">Office Geofence</div>
+          <div className="stat-value" style={{ fontSize: 24, paddingTop: 8 }}>
+            {officeSaved ? `${radiusMeters}m` : 'Off'}
+          </div>
         </div>
       </div>
 
       <div className="tabs">
         <button
+          className={`tab ${tab === 'today' ? 'active' : ''}`}
+          onClick={() => setTab('today')}
+        >
+          Today ({todayAttendance.length})
+        </button>
+        <button
           className={`tab ${tab === 'permissions' ? 'active' : ''}`}
           onClick={() => setTab('permissions')}
         >
-          Permission Requests ({pendingCount})
-        </button>
-        <button
-          className={`tab ${tab === 'employees' ? 'active' : ''}`}
-          onClick={() => setTab('employees')}
-        >
-          Manage Employees ({employees.length})
+          Permissions ({pendingPermissions.length})
         </button>
         <button
           className={`tab ${tab === 'attendance' ? 'active' : ''}`}
           onClick={() => setTab('attendance')}
         >
-          Attendance Logs
+          Date-wise Logs
+        </button>
+        <button
+          className={`tab ${tab === 'employees' ? 'active' : ''}`}
+          onClick={() => setTab('employees')}
+        >
+          Employees ({employees.length})
+        </button>
+        <button
+          className={`tab ${tab === 'office' ? 'active' : ''}`}
+          onClick={() => setTab('office')}
+        >
+          Office Location
         </button>
       </div>
+
+      {tab === 'today' && (
+        <div className="grid-2 tab-panel">
+          <div className="card">
+            <h2 className="card-title">Today&apos;s Logins ({today})</h2>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Clock In</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {todayAttendance.length === 0 ? (
+                    <tr>
+                      <td colSpan="3" className="muted">
+                        No employees have clocked in today yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    todayAttendance.map((a) => (
+                      <tr key={a.id}>
+                        <td>{a.userName}</td>
+                        <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
+                        <td>
+                          {a.clockOut ? (
+                            `Out at ${new Date(a.clockOut).toLocaleTimeString()}`
+                          ) : (
+                            <span className="badge badge-approved">
+                              <span className="live-dot" /> Active
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="card-title">Pending Permission Requests</h2>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Type</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingPermissions.length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="muted">
+                        All permission requests are reviewed.
+                      </td>
+                    </tr>
+                  ) : (
+                    pendingPermissions.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          <div>{p.userName}</div>
+                          <div className="muted" style={{ fontSize: 12 }}>
+                            {p.reason}
+                          </div>
+                        </td>
+                        <td>{p.type}</td>
+                        <td>{p.date}</td>
+                        <td>
+                          <div className="actions-row">
+                            <button
+                              className="btn btn-success btn-sm"
+                              onClick={() => handleReviewPermission(p.id, 'approved')}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              className="btn btn-danger btn-sm"
+                              onClick={() => handleReviewPermission(p.id, 'rejected')}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {tab === 'permissions' && (
         <div className="card tab-panel">
@@ -184,6 +373,60 @@ export function AdminDashboard({ currentUser }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {tab === 'attendance' && (
+        <div className="tab-panel">
+          {groupedAttendance.length === 0 ? (
+            <div className="card">
+              <p className="muted">No attendance logs yet.</p>
+            </div>
+          ) : (
+            groupedAttendance.map(([dateKey, items]) => (
+              <div className="card" key={dateKey}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                  <h2 className="card-title" style={{ marginBottom: 0 }}>
+                    {dateKey}
+                  </h2>
+                  {dateKey === today && <span className="badge badge-approved">Today</span>}
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    {items.length} {items.length === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Employee</th>
+                        <th>Clock In</th>
+                        <th>Clock Out</th>
+                        <th>Duration</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((a) => (
+                        <tr key={a.id}>
+                          <td>{a.userName}</td>
+                          <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
+                          <td>
+                            {a.clockOut ? (
+                              new Date(a.clockOut).toLocaleTimeString()
+                            ) : (
+                              <span className="badge badge-approved">
+                                <span className="live-dot" /> Active
+                              </span>
+                            )}
+                          </td>
+                          <td>{a.totalMinutes ? `${a.totalMinutes} min` : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       )}
 
@@ -283,49 +526,75 @@ export function AdminDashboard({ currentUser }) {
         </div>
       )}
 
-      {tab === 'attendance' && (
-        <div className="card tab-panel">
-          <h2 className="card-title">All Attendance Logs</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Employee</th>
-                  <th>Date</th>
-                  <th>Clock In</th>
-                  <th>Clock Out</th>
-                  <th>Duration</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attendance.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="muted">
-                      No attendance logs yet.
-                    </td>
-                  </tr>
-                ) : (
-                  attendance.map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.userName}</td>
-                      <td>{a.date}</td>
-                      <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
-                      <td>
-                        {a.clockOut ? (
-                          new Date(a.clockOut).toLocaleTimeString()
-                        ) : (
-                          <span className="badge badge-approved">
-                            <span className="live-dot" /> Active
-                          </span>
-                        )}
-                      </td>
-                      <td>{a.totalMinutes ? `${a.totalMinutes} min` : '—'}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+      {tab === 'office' && (
+        <div className="card tab-panel" style={{ maxWidth: 560 }}>
+          <h2 className="card-title">Office Location (100m Geofence)</h2>
+          <p className="muted" style={{ marginBottom: 16 }}>
+            Employees can only log in when they are within the configured radius of the office.
+          </p>
+
+          <form onSubmit={handleSaveOffice} className="form-grid">
+            <label>
+              Office Name
+              <input
+                required
+                value={officeName}
+                onChange={(e) => setOfficeName(e.target.value)}
+                placeholder="Main Office"
+              />
+            </label>
+
+            <div className="grid-2">
+              <label>
+                Latitude
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={latitude}
+                  onChange={(e) => setLatitude(e.target.value)}
+                  placeholder="e.g. 13.082680"
+                />
+              </label>
+
+              <label>
+                Longitude
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={longitude}
+                  onChange={(e) => setLongitude(e.target.value)}
+                  placeholder="e.g. 80.270718"
+                />
+              </label>
+            </div>
+
+            <label>
+              Allowed Radius (meters)
+              <input
+                type="number"
+                min="10"
+                max="10000"
+                required
+                value={radiusMeters}
+                onChange={(e) => setRadiusMeters(e.target.value)}
+              />
+            </label>
+
+            <div className="actions-row" style={{ marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={handleUseCurrentLocation}
+              >
+                Use My Current Location
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? 'Saving...' : 'Save Office Location'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

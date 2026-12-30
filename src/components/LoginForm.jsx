@@ -2,20 +2,48 @@ import { useState } from 'react';
 import { apiRequest } from '../api/client.js';
 import { BrandLogo } from './BrandLogo.jsx';
 
+function getCurrentCoordinates() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  });
+}
+
 export function LoginForm({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [statusNote, setStatusNote] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
+    setStatusNote('Checking office location...');
+
     try {
+      const coords = await getCurrentCoordinates();
+      setStatusNote('Signing in...');
+
       const data = await apiRequest('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+        }),
       });
       localStorage.setItem('token', data.token);
       onLogin(data.user);
@@ -23,6 +51,7 @@ export function LoginForm({ onLogin }) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setStatusNote('');
     }
   }
 
@@ -34,7 +63,7 @@ export function LoginForm({ onLogin }) {
           <div>
             <h1 className="login-heading">DCI Employee Portal</h1>
             <p className="muted" style={{ fontSize: 13 }}>
-              Sign in to clock in or manage requests
+              Sign in within 100m of the office to clock in
             </p>
           </div>
         </div>
@@ -65,7 +94,7 @@ export function LoginForm({ onLogin }) {
           </label>
 
           <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? statusNote || 'Signing in...' : 'Sign In'}
           </button>
         </form>
 

@@ -226,7 +226,14 @@ export function EmployeeDashboard() {
               ) : (
                 attendance.map((a) => (
                   <tr key={a.id}>
-                    <td>{a.date}</td>
+                    <td>
+                      {a.date}{' '}
+                      {a.date === today && (
+                        <span className="badge badge-approved" style={{ marginLeft: 6 }}>
+                          Today
+                        </span>
+                      )}
+                    </td>
                     <td>{new Date(a.clockIn).toLocaleTimeString()}</td>
                     <td>
                       {a.clockOut ? (
