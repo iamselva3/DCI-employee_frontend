@@ -63,7 +63,7 @@ export function LoginForm({ onLogin }) {
           <div>
             <h1 className="login-heading">DCI Employee Portal</h1>
             <p className="muted" style={{ fontSize: 13 }}>
-              Sign in within 100m of the office to clock in
+              Sign in to your workspace
             </p>
           </div>
         </div>
@@ -97,10 +97,6 @@ export function LoginForm({ onLogin }) {
             {loading ? statusNote || 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        <p className="muted" style={{ marginTop: 18, fontSize: 12 }}>
-          Default Admin: <strong>admin@company.com</strong> / <strong>admin123</strong>
-        </p>
       </div>
     </div>
   );
